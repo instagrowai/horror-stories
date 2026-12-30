@@ -68,12 +68,14 @@ def generate():
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         for attempt in range(3):
             try:
-                r = requests.post(url, json=body, headers={"x-goog-api-key": key}, timeout=120)
+                print(f"Gemini se kahani maang rahe hain: {model}, koshish {attempt + 1}")
+                r = requests.post(url, json=body, headers={"x-goog-api-key": key}, timeout=90)
                 if r.status_code != 200:
                     raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
                 parts = r.json()["candidates"][0]["content"]["parts"]
                 return validate(json.loads("".join(p.get("text", "") for p in parts)))
             except Exception as e:  # agli koshish / agla model
                 errors.append(f"{model}: {e}")
+                print(f"Gemini fail: {errors[-1][:400]}")
                 time.sleep(15 * (attempt + 1))
     raise RuntimeError("Kahani nahi ban payi:\n" + "\n".join(errors))

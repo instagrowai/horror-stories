@@ -14,7 +14,8 @@ TAIL = 0.6  # har scene ke baad thoda sannata (seconds)
 
 
 def run(args, cwd):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], cwd=cwd, check=True)
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", *args],
+                   cwd=cwd, check=True, timeout=600)
 
 
 def duration(path):
@@ -28,7 +29,7 @@ async def speak(text, path, tries=5):
     """TTS service kabhi kabhi connection tod deti hai, isliye dobara koshish."""
     for attempt in range(1, tries + 1):
         try:
-            return await _speak_once(text, path)
+            return await asyncio.wait_for(_speak_once(text, path), timeout=60)
         except Exception as e:
             if attempt == tries:
                 raise
@@ -82,9 +83,11 @@ def build(story, out_dir):
 
     for i, scene in enumerate(story["scenes"]):
         voice, image, clip = f"v{i}.mp3", f"s{i}.png", f"c{i}.mp4"
+        print(f"Scene {i + 1}/{len(story['scenes'])}: awaaz")
         words = asyncio.run(speak(scene["text"], out / voice))
         frames = int((duration(out / voice) + TAIL) * FPS) + 1
         length = frames / FPS
+        print(f"Scene {i + 1}: video ({length:.1f}s)")
 
         art.make_scene(scene["setting"], f"{story['title']}-{i}", out / image)
         zoom = "1+0.14*on/{n}" if i % 2 == 0 else "1.14-0.14*on/{n}"
@@ -107,6 +110,7 @@ def build(story, out_dir):
         clips.append(clip)
         clock += duration(out / clip)
 
+    print(f"Sab scenes jod rahe hain ({clock:.0f}s)")
     write_subs(out / "subs.ass", events, story["title"])
     (out / "list.txt").write_text("".join(f"file '{c}'\n" for c in clips), encoding="utf-8")
 

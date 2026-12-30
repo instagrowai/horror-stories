@@ -41,6 +41,7 @@ def publish():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)  # GitHub log mein turant dikhe
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "make":
         make("--sample" in sys.argv)
