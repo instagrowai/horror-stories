@@ -1,22 +1,38 @@
 """
-python -m bot.main make       -> out/reel.mp4 aur out/story.json
-python -m bot.main make --sample  -> bina Gemini key ke test
-python -m bot.main publish    -> VIDEO_URL wali reel Instagram par daalta hai
+python -m bot.main make           -> out/reel.mp4 aur out/story.json
+python -m bot.main make --sample  -> bina kisi key ke test
+python -m bot.main publish        -> VIDEO_URL wali reel Instagram par daalta hai
 """
 import json
+import os
 import sys
 from pathlib import Path
 
 OUT = Path("out")
 
+
+def _scene(speaker, text, setting, sfx, shot):
+    return {"speaker": speaker, "text": text, "setting": setting, "sfx": sfx,
+            "mood": "tense", "shots": [shot, "extreme close-up, " + shot]}
+
+
+HERO = "A 25 year old Indian man with short black hair, grey t-shirt, old family house at night."
 SAMPLE = {
     "title": "आख़िरी दस्तक",
+    "hero": HERO,
     "scenes": [
-        {"text": "रात के ठीक तीन बजे किसी ने मेरे दरवाज़े पर दस्तक दी।", "setting": "door"},
-        {"text": "बाहर से माँ की आवाज़ आई, बेटा दरवाज़ा खोलो।", "setting": "house"},
-        {"text": "मैं उठने ही वाला था कि मेरा फ़ोन बज उठा।", "setting": "door"},
-        {"text": "फ़ोन पर माँ थी। वो बोली, मैं आज शहर से बाहर हूँ।", "setting": "road"},
-        {"text": "तभी दरवाज़े के पीछे से धीमी हँसी आई, और कुंडी अपने आप खुलने लगी।", "setting": "door"},
+        _scene("narrator", "रात के ठीक तीन बजे, किसी ने मेरा दरवाज़ा खटखटाया।", "door",
+               ["knock"], "old wooden door in a dark hallway, light leaking underneath"),
+        _scene("woman", "बेटा... दरवाज़ा खोलो। मैं हूँ, माँ।", "house",
+               ["heartbeat"], "man sitting up in bed, terrified, staring at the bedroom door"),
+        _scene("narrator", "मैं कुंडी खोलने ही वाला था, कि मेरा फ़ोन बज उठा।", "door",
+               ["phone"], "trembling hand on a rusty door latch, phone glowing"),
+        _scene("woman", "बेटा, मैं आज घर नहीं आऊँगी। दरवाज़ा मत खोलना!", "road",
+               ["thunder"], "man reading a phone, face lit by the screen, horror in eyes"),
+        _scene("child", "भैया... वो अंदर आ चुकी है।", "house",
+               ["creak", "whisper"], "small shadow standing behind the man in a dark room"),
+        _scene("ghost", "अब पीछे मुड़कर देखो।", "door",
+               ["glitch"], "pale long-haired figure right behind the man, glowing eyes"),
     ],
     "caption": "अगर आप होते, तो क्या दरवाज़ा खोलते?",
     "hashtags": ["#horrorstory", "#hindihorror", "#horrorreels"],
@@ -24,7 +40,9 @@ SAMPLE = {
 
 
 def make(sample=False):
-    from . import story as writer, video
+    from . import images, story as writer, video
+    if not sample and not images.available():
+        sys.exit("CF_ACCOUNT_ID / CF_API_TOKEN secrets nahi hain. AI images ke bina reel nahi banegi.")
     data = SAMPLE if sample else writer.generate()
     reel = video.build(data, OUT)
     (OUT / "story.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -32,7 +50,6 @@ def make(sample=False):
 
 
 def publish():
-    import os
     from . import instagram, story as writer
     data = json.loads((OUT / "story.json").read_text(encoding="utf-8"))
     caption = f"{data['title']}\n\n{data['caption']}\n\n{' '.join(data['hashtags'])}"
