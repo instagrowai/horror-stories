@@ -17,6 +17,15 @@ Public isliye zaroori hai ki Instagram video ko public link se uthata hai. Aapka
 
 https://aistudio.google.com/apikey → **Create API key** → copy.
 
+## 2b. Cloudflare (AI tasveerein, free)
+
+1. https://dash.cloudflare.com par free account banayein.
+2. **Workers AI → Use REST API → Create a Workers AI API Token** → copy.
+3. Usi page par **Account ID** bhi copy karein.
+4. Repo secrets mein `CF_API_TOKEN` aur `CF_ACCOUNT_ID` daalein.
+
+Free limit 10,000 neurons/din hai; 1-2 reel ke liye kaafi honi chahiye.
+
 ## 3. Instagram token
 
 1. https://developers.facebook.com → **My Apps** → **Create App** → Instagram wala use case (app type: Business).
@@ -61,7 +70,8 @@ Uske baad kuch nahi karna: roz 8:37 PM (India) / 8:07 PM (Pakistan) par apne aap
 |---|---|
 | Post ka time | `.github/workflows/post.yml` mein `cron` (UTC time) |
 | Din mein 2 post | `- cron:` ki ek aur line |
-| Awaaz (ladki) | Settings → Variables → `VOICE` = `hi-IN-SwaraNeural` |
+| Kirdaaron ki awaazein | `bot/voice.py` mein `PACK` |
+| Sound effects | `bot/sfx.py` |
 | Gemini model | Variable `GEMINI_MODEL` |
 | Kahani ka style | `bot/story.py` mein `PROMPT` |
 | Band karna | Actions → Horror Reel → `...` → Disable workflow |
