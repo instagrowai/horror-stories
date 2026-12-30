@@ -2,3 +2,4 @@ edge-tts>=7.2,<8
 Pillow>=10
 numpy>=1.26
 requests>=2.31
+onnxruntime>=1.18
