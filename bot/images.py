@@ -9,8 +9,9 @@ from PIL import Image
 
 from . import art
 
-STYLE = ("photorealistic cinematic horror movie still, moody low-key lighting, volumetric fog, "
-         "deep shadows, teal and amber color grade, 35mm film, ultra detailed, "
+STYLE = ("hand-drawn 2D Indian graphic novel illustration, bold black ink outlines, "
+         "textured watercolor shading, expressive eyes, muted slate-blue night palette, "
+         "red accents, soft moonlight shafts, highly detailed background, "
          "vertical composition, no text, no watermark")
 
 

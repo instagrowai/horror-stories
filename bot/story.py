@@ -18,6 +18,9 @@ Make ONE completely original, fictional, genuinely frightening story.
 
 Story rules:
 - Hindi in Devanagari, natural spoken language, short punchy sentences.
+- Structure: an impossible situation in the first 3 seconds (hook), then confusion, then the main character
+  remembers one tiny everyday detail (clue), then that clue reveals something even worse (twist).
+- Set it inside an ordinary Indian home, with 2 or 3 characters.
 - 7 to 9 scenes, 100 to 150 words in total. One speaker per scene.
 - Scene 1 hooks in the first 3 words. Tension rises every scene. The last scene is a chilling twist.
 - Mostly narrator, plus 2 to 4 scenes of direct dialogue by characters.
@@ -25,8 +28,9 @@ Story rules:
 - Do not reuse the idea of these earlier titles: {titles}
 
 Direction rules:
-- "hero": one English sentence fixing the main character's look (age, face, hair, clothes) and the location,
+- "hero": English description fixing EVERY character's look (age, face, hair, clothes) and the location,
   so every image matches.
+- "roman": the same line as "text" written in Hinglish (Latin letters), for subtitles.
 - "shots": exactly 2 English image prompts per scene, very detailed: subject, action, expression,
   camera angle, lens, lighting, atmosphere. Vary wide, close-up, over-the-shoulder, low angle.
   No text or writing in the image.
@@ -34,7 +38,7 @@ Direction rules:
 
 Return only JSON:
 {{"title": "short Hindi title", "hero": "...",
-  "scenes": [{{"speaker": "narrator|woman|man|child|ghost", "text": "Hindi line",
+  "scenes": [{{"speaker": "narrator|woman|man|child|ghost", "text": "Hindi line", "roman": "Hinglish line",
               "mood": "English: how to act the line", "shots": ["...", "..."],
               "sfx": ["knock"], "setting": "house|forest|graveyard|road|door"}}],
   "caption": "1-2 line Hindi caption ending with a question",
@@ -68,6 +72,7 @@ def validate(data):
         if not s["shots"]:
             raise ValueError("scene mein shot nahi hai")
         s["mood"] = str(s.get("mood", "tense, slow"))
+        s["roman"] = str(s.get("roman") or s["text"])
     data["scenes"] = scenes
     data["hero"] = str(data.get("hero", ""))
     data["title"] = str(data["title"]).strip()

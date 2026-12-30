@@ -128,7 +128,7 @@ def stamp(t):
 
 
 def write_subs(path, lines, title):
-    """lines: (start, end, text, speaker). Bola ja raha shabd peela."""
+    """lines: (start, end, hinglish text). 2-3 shabd ek saath, safed aur peela baari baari."""
     head = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -136,8 +136,7 @@ PlayResY: 1920
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Sub,Noto Sans Devanagari,82,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,7,3,2,90,90,520,1
-Style: Ghost,Noto Sans Devanagari,88,&H004040FF,&H004040FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,7,3,2,90,90,520,1
+Style: Sub,DejaVu Sans,92,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,80,100,0,0,1,7,3,2,70,70,440,1
 Style: Title,Noto Sans Devanagari,112,&H002020E0,&H002020E0,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,4,3,8,80,80,230,1
 
 [Events]
@@ -145,19 +144,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     clean = lambda s: s.replace("{", "").replace("}", "").replace("\n", " ")
     events = [f"Dialogue: 1,{stamp(0)},{stamp(2.6)},Title,,0,0,0,,{{\\fad(150,400)}}{clean(title)}"]
-    for start, end, text, speaker in lines:
+    count = 0
+    for start, end, text in lines:
         words = clean(text).split()
         total = sum(len(w) + 2 for w in words)
-        groups = [words[i:i + 3] for i in range(0, len(words), 3)]
         clock = start
-        for g in groups:
-            for k, word in enumerate(g):
-                length = (end - start) * (len(word) + 2) / total  # shabd ki lambai se andaza
-                shown = " ".join(f"{{\\c&H00E5FF&}}{w}{{\\r}}" if j == k else w
-                                 for j, w in enumerate(g))
-                style = "Ghost" if speaker == "ghost" else "Sub"
-                events.append(f"Dialogue: 0,{stamp(clock)},{stamp(clock + length)},{style},,0,0,0,,{shown}")
-                clock += length
+        for i in range(0, len(words), 3):
+            group = words[i:i + 3]
+            length = (end - start) * sum(len(w) + 2 for w in group) / total  # lambai se andaza
+            colour = "{\\c&H33C8FF&}" if count % 3 == 2 else ""
+            events.append(f"Dialogue: 0,{stamp(clock)},{stamp(clock + length)},Sub,,0,0,0,,"
+                          f"{colour}{' '.join(group).upper()}")
+            clock += length
+            count += 1
     path.write_text(head + "\n".join(events) + "\n", encoding="utf-8")
 
 
@@ -174,7 +173,7 @@ def build(story, out_dir):
         speech = duration(wav)
         length = LEAD + speech + TAIL + (1.2 if i == len(scenes) - 1 else 0)
         voice_at.append((clock + LEAD, wav))
-        lines.append((clock + LEAD, clock + LEAD + speech, scene["text"], scene["speaker"]))
+        lines.append((clock + LEAD, clock + LEAD + speech, scene["roman"]))
 
         pair = scene["shots"] if length > 3.2 else scene["shots"][:1]
         for k, prompt in enumerate(pair):
@@ -209,7 +208,7 @@ def build(story, out_dir):
 
     # ---- picture ----
     layers = Layers()
-    rain = any("thunder" in s["sfx"] for s in scenes) or rng.random() < 0.5
+    rain = any("thunder" in s["sfx"] for s in scenes)
     hits = {name: [at for at, n in cues if n == name] for name in ("boom", "thunder", "knock", "glitch")}
     encoder = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error",

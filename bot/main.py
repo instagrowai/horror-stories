@@ -11,8 +11,8 @@ from pathlib import Path
 OUT = Path("out")
 
 
-def _scene(speaker, text, setting, sfx, shot):
-    return {"speaker": speaker, "text": text, "setting": setting, "sfx": sfx,
+def _scene(speaker, text, roman, setting, sfx, shot):
+    return {"speaker": speaker, "text": text, "roman": roman, "setting": setting, "sfx": sfx,
             "mood": "tense", "shots": [shot, "extreme close-up, " + shot]}
 
 
@@ -21,17 +21,23 @@ SAMPLE = {
     "title": "आख़िरी दस्तक",
     "hero": HERO,
     "scenes": [
-        _scene("narrator", "रात के ठीक तीन बजे, किसी ने मेरा दरवाज़ा खटखटाया।", "door",
+        _scene("narrator", "रात के ठीक तीन बजे, किसी ने मेरा दरवाज़ा खटखटाया।",
+               "Raat ke theek teen baje, kisi ne mera darwaza khatkhataya.", "door",
                ["knock"], "old wooden door in a dark hallway, light leaking underneath"),
-        _scene("woman", "बेटा... दरवाज़ा खोलो। मैं हूँ, माँ।", "house",
+        _scene("woman", "बेटा... दरवाज़ा खोलो। मैं हूँ, माँ।",
+               "Beta... darwaza kholo. Main hoon, Maa.", "house",
                ["heartbeat"], "man sitting up in bed, terrified, staring at the bedroom door"),
-        _scene("narrator", "मैं कुंडी खोलने ही वाला था, कि मेरा फ़ोन बज उठा।", "door",
+        _scene("narrator", "मैं कुंडी खोलने ही वाला था, कि मेरा फ़ोन बज उठा।",
+               "Main kundi kholne hi wala tha, ki mera phone baj utha.", "door",
                ["phone"], "trembling hand on a rusty door latch, phone glowing"),
-        _scene("woman", "बेटा, मैं आज घर नहीं आऊँगी। दरवाज़ा मत खोलना!", "road",
+        _scene("woman", "बेटा, मैं आज घर नहीं आऊँगी। दरवाज़ा मत खोलना!",
+               "Beta, main aaj ghar nahi aaungi. Darwaza mat kholna!", "road",
                ["thunder"], "man reading a phone, face lit by the screen, horror in eyes"),
-        _scene("child", "भैया... वो अंदर आ चुकी है।", "house",
+        _scene("child", "भैया... वो अंदर आ चुकी है।",
+               "Bhaiya... wo andar aa chuki hai.", "house",
                ["creak", "whisper"], "small shadow standing behind the man in a dark room"),
-        _scene("ghost", "अब पीछे मुड़कर देखो।", "door",
+        _scene("ghost", "अब पीछे मुड़कर देखो।",
+               "Ab peeche mudkar dekho.", "door",
                ["glitch"], "pale long-haired figure right behind the man, glowing eyes"),
     ],
     "caption": "अगर आप होते, तो क्या दरवाज़ा खोलते?",
