@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from . import images, sfx, voice
+from . import depth, images, sfx, voice
 
 W, H, FPS = 1080, 1920, 30
 MARGIN = 1.18      # camera ko hilne ki jagah
@@ -78,7 +78,8 @@ MOVES = [  # (zoom start, zoom end, x start, x end, y start, y end)
 ]
 
 
-def camera(base, move, p, t, shake):
+def camera(layer, move, p, t, shake):
+    base, dmap = layer
     z0, z1, x0, x1, y0, y1 = move
     e = p * p * (3 - 2 * p)  # smooth
     zoom = z0 + (z1 - z0) * e + 0.05 * shake
@@ -91,7 +92,13 @@ def camera(base, move, p, t, shake):
     x = np.clip(free_x * (x0 + (x1 - x0) * e) + jx, 0, free_x)
     y = np.clip(free_y * (y0 + (y1 - y0) * e) + jy, 0, free_y)
     img = base.resize((W, H), Image.BILINEAR, box=(x, y, x + cw, y + ch))
-    return np.asarray(img, dtype=np.float32)
+    frame = np.asarray(img, dtype=np.float32)
+    if dmap is None:
+        return frame
+    k = dmap.width / base.width
+    d = dmap.resize((W, H), Image.BILINEAR, box=(x * k, y * k, (x + cw) * k, (y + ch) * k))
+    swing = 34 * (2 * e - 1) * (1 if x1 >= x0 else -1)
+    return depth.warp(frame, np.asarray(d, np.float32), swing, 0.09 * e, 7 * np.sin(t * 2.2))
 
 
 def effects(frame, layers, t, n, rain, flicker, flash, glitch, red):
@@ -226,7 +233,9 @@ def build(story, out_dir):
         while index + 1 < len(shots) and t >= shots[index + 1][0]:
             index += 1
             prev = (base, shots[index - 1]) if base is not None else None
-            base = _cover(shots[index][2])
+            picture_base = _cover(shots[index][2])
+            # AI tasveer par hi depth; placeholder art par nahi
+            base = (picture_base, depth.estimate(picture_base) if images.available() else None)
             if index % 3 == 0:
                 print(f"Render: {100 * n // total_frames}%")
         start, length, _, scene_no = shots[index]
