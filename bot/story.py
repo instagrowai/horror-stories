@@ -7,7 +7,9 @@ from pathlib import Path
 import requests
 
 HISTORY = Path(__file__).resolve().parent.parent / "history.json"
-MODELS = [os.getenv("GEMINI_MODEL") or "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+MODELS = list(dict.fromkeys(m for m in (
+    os.getenv("GEMINI_MODEL"), "gemini-3.8-flash", "gemini-3.6-flash",
+    "gemini-3.5-flash-lite", "gemini-3.1-flash-lite") if m))
 SETTINGS = ("house", "forest", "graveyard", "road", "door")
 SPEAKERS = ("narrator", "woman", "man", "child", "ghost")
 SFX = ("knock", "creak", "heartbeat", "thunder", "footsteps", "whisper",
@@ -21,7 +23,8 @@ Story rules:
 - Structure: an impossible situation in the first 3 seconds (hook), then confusion, then the main character
   remembers one tiny everyday detail (clue), then that clue reveals something even worse (twist).
 - Set it inside an ordinary Indian home, with 2 or 3 characters.
-- 7 to 9 scenes, 100 to 150 words in total. One speaker per scene.
+- 7 to 9 scenes. EVERY scene's "text" is 12 to 18 words (2 short sentences), 100 to 150 words in total.
+  One speaker per scene.
 - Scene 1 hooks in the first 3 words. Tension rises every scene. The last scene is a chilling twist.
 - Mostly narrator, plus 2 to 4 scenes of direct dialogue by characters.
 - Suspense, not gore. No violence against children, no self-harm, no religion, no real people or places.
@@ -60,7 +63,7 @@ def remember(title, media_id):
 def validate(data):
     scenes = [s for s in data["scenes"] if str(s.get("text", "")).strip()]
     words = sum(len(s["text"].split()) for s in scenes)
-    if not 5 <= len(scenes) <= 10 or not 60 <= words <= 200:
+    if not 5 <= len(scenes) <= 10 or not 55 <= words <= 220:
         raise ValueError(f"kahani ka size galat: {len(scenes)} scenes, {words} words")
     for s in scenes:
         if s.get("speaker") not in SPEAKERS:
@@ -88,19 +91,25 @@ def generate():
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 1.1, "responseMimeType": "application/json"},
     }
-    errors = []
-    for model in MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        for attempt in range(3):
+    errors, note = [], ""
+    for round_no in range(2):
+        for model in MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            body["contents"][0]["parts"][0]["text"] = prompt + note
             try:
-                print(f"Gemini se kahani maang rahe hain: {model}, koshish {attempt + 1}")
-                r = requests.post(url, json=body, headers={"x-goog-api-key": key}, timeout=90)
+                print(f"Gemini se kahani maang rahe hain: {model}, daur {round_no + 1}")
+                r = requests.post(url, json=body, headers={"x-goog-api-key": key}, timeout=75)
                 if r.status_code != 200:
                     raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
                 parts = r.json()["candidates"][0]["content"]["parts"]
                 return validate(json.loads("".join(p.get("text", "") for p in parts)))
-            except Exception as e:  # agli koshish / agla model
+            except ValueError as e:  # jawab aaya par galat: model ko batao
                 errors.append(f"{model}: {e}")
-                print(f"Gemini fail: {errors[-1][:400]}")
-                time.sleep(15 * (attempt + 1))
+                note = ("\n\nYour last answer was rejected. Every scene \"text\" must be 12 to 18 "
+                        "Hindi words, 100 to 150 words in total, 7 to 9 scenes, 2 shots each.")
+            except Exception as e:
+                errors.append(f"{model}: {e}")
+            print(f"Gemini fail: {errors[-1][:300]}")
+            time.sleep(5)
+        time.sleep(45)
     raise RuntimeError("Kahani nahi ban payi:\n" + "\n".join(errors))
