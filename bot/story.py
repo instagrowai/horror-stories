@@ -37,12 +37,15 @@ Direction rules:
 - "shots": exactly 2 English image prompts per scene, very detailed: subject, action, expression,
   camera angle, lens, lighting, atmosphere. Vary wide, close-up, over-the-shoulder, low angle.
   No text or writing in the image.
+- "motion": exactly 2 English sentences, one per shot: what visibly MOVES during 3 seconds. One clear, slow,
+  simple physical action the subject does (turns head, hand reaches the latch, shadow slides across the wall),
+  plus one background movement (curtain, smoke, lamp). It must start from what the shot shows.
 - "sfx": 0 to 2 sounds from: {sfx}
 
 Return only JSON:
 {{"title": "short Hindi title", "hero": "...",
   "scenes": [{{"speaker": "narrator|woman|man|child|ghost", "text": "Hindi line", "roman": "Hinglish line",
-              "mood": "English: how to act the line", "shots": ["...", "..."],
+              "mood": "English: how to act the line", "shots": ["...", "..."], "motion": ["...", "..."],
               "sfx": ["knock"], "setting": "house|forest|graveyard|road|door"}}],
   "caption": "1-2 line Hindi caption ending with a question",
   "hashtags": ["#horrorstory"]}}"""
@@ -74,6 +77,8 @@ def validate(data):
         s["shots"] = [str(x) for x in s.get("shots", []) if str(x).strip()][:2]
         if not s["shots"]:
             raise ValueError("scene mein shot nahi hai")
+        motion = s.get("motion")
+        s["motion"] = [str(x) for x in motion][:2] if isinstance(motion, list) else []
         s["mood"] = str(s.get("mood", "tense, slow"))
         s["roman"] = str(s.get("roman") or s["text"])
     data["scenes"] = scenes

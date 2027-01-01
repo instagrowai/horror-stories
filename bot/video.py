@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from . import depth, images, sfx, voice
+from . import animate, depth, images, sfx, voice
 
-W, H, FPS = 1080, 1920, 30
+W, H, FPS = 1080, 1920, 24  # animation clips bhi 24 fps ki hain
 MARGIN = 1.18      # camera ko hilne ki jagah
 LEAD, TAIL = 0.25, 0.45
 XFADE = 0.25
@@ -78,8 +78,15 @@ MOVES = [  # (zoom start, zoom end, x start, x end, y start, y end)
 ]
 
 
+CLIP_MOVE = (1.00, 1.05, .5, .5, .5, .47)  # clip khud hilti hai, camera halka
+
+
 def camera(layer, move, p, t, shake):
-    base, dmap = layer
+    if isinstance(layer, animate.Clip):
+        base, dmap, move = layer.at(p), None, CLIP_MOVE
+    else:
+        base, dmap = layer
+    unit = base.width / (W * MARGIN)  # clip chhoti hoti hai, jhatke usi hisaab se
     z0, z1, x0, x1, y0, y1 = move
     e = p * p * (3 - 2 * p)  # smooth
     zoom = z0 + (z1 - z0) * e + 0.05 * shake
@@ -87,8 +94,8 @@ def camera(layer, move, p, t, shake):
     cw, ch = min(cw, base.width), min(ch, base.height)
     free_x, free_y = base.width - cw, base.height - ch
     # handheld jhatke + saans
-    jx = 5 * np.sin(t * 1.7) + 3 * np.sin(t * 3.1) + shake * rng.uniform(-35, 35)
-    jy = 4 * np.sin(t * 1.3 + 1) + shake * rng.uniform(-35, 35)
+    jx = unit * (5 * np.sin(t * 1.7) + 3 * np.sin(t * 3.1) + shake * rng.uniform(-35, 35))
+    jy = unit * (4 * np.sin(t * 1.3 + 1) + shake * rng.uniform(-35, 35))
     x = np.clip(free_x * (x0 + (x1 - x0) * e) + jx, 0, free_x)
     y = np.clip(free_y * (y0 + (y1 - y0) * e) + jy, 0, free_y)
     img = base.resize((W, H), Image.BILINEAR, box=(x, y, x + cw, y + ch))
@@ -175,7 +182,7 @@ def build(story, out_dir):
     scenes = story["scenes"]
     voices = voice.speak_all(scenes, out)
 
-    lines, shots, cues, voice_at, clock = [], [], [], [], 0.0
+    lines, shots, jobs, cues, voice_at, clock = [], [], [], [], [], 0.0
     for i, (scene, wav) in enumerate(zip(scenes, voices)):
         speech = duration(wav)
         length = LEAD + speech + TAIL + (1.2 if i == len(scenes) - 1 else 0)
@@ -189,12 +196,16 @@ def build(story, out_dir):
             images.make(prompt, story.get("hero", ""), path, scene["setting"], f"{story['title']}-{i}-{k}")
             start = clock + k * length / len(pair)
             shots.append((start, length / len(pair), path, i))
+            motion = (scene.get("motion") or [""])[min(k, len(scene.get("motion") or [""]) - 1)]
+            jobs.append((path, prompt, motion, length / len(pair)))
         for name in scene["sfx"]:
             impact = name in ("boom", "thunder", "knock", "glitch")
             cues.append((clock + (0.05 if impact else 0.2), name))
         clock += length
     total = clock
     twist = shots[-1][0]
+    clips = animate.make_clips(jobs)
+    print(f"Asli animation: {len(clips)}/{len(shots)} shots")
     cues += [(max(twist - 1.8, 0), "riser"), (twist, "boom"), (0.0, "boom")]
 
     # ---- audio mix ----
@@ -233,9 +244,12 @@ def build(story, out_dir):
         while index + 1 < len(shots) and t >= shots[index + 1][0]:
             index += 1
             prev = (base, shots[index - 1]) if base is not None else None
-            picture_base = _cover(shots[index][2])
-            # AI tasveer par hi depth; placeholder art par nahi
-            base = (picture_base, depth.estimate(picture_base) if images.available() else None)
+            if shots[index][2] in clips:
+                base = animate.Clip(clips[shots[index][2]])
+            else:
+                picture_base = _cover(shots[index][2])
+                # AI tasveer par hi depth; placeholder art par nahi
+                base = (picture_base, depth.estimate(picture_base) if images.available() else None)
             if index % 3 == 0:
                 print(f"Render: {100 * n // total_frames}%")
         start, length, _, scene_no = shots[index]
