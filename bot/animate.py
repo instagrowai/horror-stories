@@ -1,6 +1,9 @@
-"""Tasveeron ko asli animation banwata hai (Modal GPU). Jo clip na bane, us shot par depth effect lagta hai."""
-import math
+"""Tasveeron ko asli animation banwata hai: Hugging Face ke free GPU (ZeroGPU) par Wan 2.2 14B.
+
+Free account ko roz ~5 minute GPU milta hai, isliye pehle sabse zaroori shots. Baaki par depth effect.
+"""
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -8,18 +11,56 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-WIDTH, HEIGHT, FPS = 704, 1280, 24  # gpu.py jaisa hi
-MAX_FRAMES = 121                    # model ek baar mein ~5 sec banata hai
-STYLE = ("Hand-drawn 2D animated film, same characters, clothes, colours and art style as the first frame, "
-         "smooth natural motion, blinking eyes, hair and cloth moving, flickering light. {motion} {shot}")
+WIDTH, HEIGHT, FPS = 704, 1280, 24
+STYLE = ("Hand-drawn 2D animated horror film, same characters, clothes and art style as the first frame. "
+         "{motion} Eyes blink, hair and cloth move naturally, light flickers. Static camera. {shot}")
+
+
+def _wan(picture, prompt, seconds):
+    return dict(input_image=picture, prompt=prompt, steps=4, duration_seconds=min(max(seconds, 1.5), 3.5),
+                seed=7, randomize_seed=False, api_name="/generate_video")
+
+
+def _ltx(picture, prompt, seconds):
+    return dict(input_image=picture, prompt=prompt, duration=min(max(seconds, 1.5), 3.5), enhance_prompt=False,
+                seed=7, randomize_seed=False, height=1024, width=576, api_name="/generate_video")
+
+
+SPACES = [("linoyts/wan2-2-i2v-rCM", _wan), ("Lightricks/LTX-2-3", _ltx)]  # pehla band ho to doosra
 
 
 def available():
-    return bool(os.getenv("MODAL_TOKEN_ID") and os.getenv("MODAL_TOKEN_SECRET"))
+    return bool(os.getenv("HF_TOKEN"))
 
 
-def frame_count(seconds):
-    return min(4 * math.ceil(seconds * FPS / 4) + 1, MAX_FRAMES)  # model ko 4k+1 chahiye
+def priority(count):
+    """Twist, hook, phir har scene ka pehla shot, phir baaki."""
+    order = [count - 1, 0] + list(range(2, count, 2)) + list(range(1, count, 2))
+    return list(dict.fromkeys(i for i in order if 0 <= i < count))
+
+
+def _one(clients, job, out):
+    from gradio_client import Client, handle_file
+    path, shot, motion, seconds = job
+    error = None
+    for space, arguments in SPACES:
+        try:
+            if space not in clients:
+                clients[space] = Client(space, token=os.environ["HF_TOKEN"], verbose=False, download_files=str(out))
+            call = clients[space].submit(**arguments(handle_file(str(path)),
+                                                     STYLE.format(motion=motion, shot=shot), seconds))
+            result = call.result(timeout=300)
+            video = result[0] if isinstance(result, (tuple, list)) else result
+            video = video["video"] if isinstance(video, dict) else video
+            target = Path(path).with_suffix(".mp4")
+            shutil.copy(video, target)
+            return target
+        except Exception as e:
+            error = e
+            print(f"Animation fail ({space}): {type(e).__name__}: {str(e)[:200]}")
+            if "quota" in str(e).lower():
+                break
+    raise error
 
 
 def make_clips(jobs):
@@ -27,41 +68,37 @@ def make_clips(jobs):
     done = {}
     if not jobs or not available():
         return done
-    # time khatam ho to bhi twist aur hook zaroor animate hon
-    jobs = [jobs[-1]] + jobs[:-1]
-    minutes = float(os.getenv("ANIMATE_MINUTES") or 25)  # free credit bachane ki limit
-    began = time.time()
-    try:
-        from . import gpu
-        with gpu.app.run():
-            results = gpu.Animator().clip.map(
-                [Path(j[0]).read_bytes() for j in jobs],
-                [STYLE.format(motion=j[2], shot=j[1]) for j in jobs],
-                [frame_count(j[3]) for j in jobs], return_exceptions=True)
-            for n, (job, result) in enumerate(zip(jobs, results), 1):
-                spent = time.time() - began
-                if isinstance(result, Exception):
-                    print(f"Animation {n}/{len(jobs)} fail: {type(result).__name__}: {str(result)[:300]}")
-                else:
-                    path = Path(job[0]).with_suffix(".mp4")
-                    path.write_bytes(result)
-                    done[job[0]] = path
-                    print(f"Animation {n}/{len(jobs)} tayyar ({spent:.0f}s)")
-                if spent > minutes * 60:
-                    print("Animation ka time khatam, baaki shots par depth effect")
-                    break
-    except Exception as e:  # GPU na mile to bhi reel bane
-        print(f"Animation band ({type(e).__name__}: {str(e)[:300]})")
+    limit = 60 * float(os.getenv("ANIMATE_MINUTES") or 20)
+    began, fails, clients = time.time(), 0, {}
+    out = Path(jobs[0][0]).parent / "hf"
+    for i in priority(len(jobs)):
+        if time.time() - began > limit:
+            print("Animation ka time khatam")
+            break
+        try:
+            done[jobs[i][0]] = _one(clients, jobs[i], out)
+            print(f"Animation: shot {i + 1} tayyar ({time.time() - began:.0f}s)")
+        except Exception as e:
+            fails += 1
+            if "quota" in str(e).lower():
+                print("Aaj ka free GPU khatam, baaki shots par depth effect")
+                break
+            if fails == 3:
+                print("Baar baar fail, baaki shots par depth effect")
+                break
     return done
 
 
 class Clip:
-    """Clip ke saare frames; at(p) 0..1 par frame deta hai."""
+    """Clip ke saare frames; at(p) 0..1 par frame deta hai. 16 fps ki clip ko smooth 24 fps banata hai."""
 
     def __init__(self, path):
         raw = subprocess.check_output(
-            ["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf",
-             f"scale={WIDTH}:{HEIGHT},unsharp=5:5:0.5", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+            ["ffmpeg", "-loglevel", "error", "-i", str(path), "-an", "-vf",
+             f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,"
+             f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos,"
+             f"crop={WIDTH}:{HEIGHT},unsharp=5:5:0.7",
+             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
         self.frames = np.frombuffer(raw, np.uint8).reshape(-1, HEIGHT, WIDTH, 3)
 
     def at(self, p):
