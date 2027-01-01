@@ -43,8 +43,7 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           ANIMATE_MINUTES: ${{ vars.ANIMATE_MINUTES }}
         run: python -m bot.main make ${{ inputs.sample && '--sample' || '' }}
 
