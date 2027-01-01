@@ -26,16 +26,14 @@ https://aistudio.google.com/apikey → **Create API key** → copy.
 
 Free limit 10,000 neurons/din hai; 1-2 reel ke liye kaafi honi chahiye.
 
-## 2c. Modal (asli animation, har mahine $30 free credit)
+## 2c. Hugging Face (asli animation, free, card nahi chahiye)
 
-1. https://modal.com par account banayein. GPU ke liye **card lagana zaroori hai**.
-2. **Settings → Usage & Billing** mein **Spend limit $0** karein, taaki free credit ke baad card se paise na katein.
-3. **Settings → API Tokens → New Token**. Do cheezein milengi: ID (`ak-...`) aur Secret (`as-...`).
-4. Repo secrets mein `MODAL_TOKEN_ID` aur `MODAL_TOKEN_SECRET` daalein.
+1. https://huggingface.co/join par free account banayein aur email verify karein.
+2. https://huggingface.co/settings/tokens → **Create new token** → type **Read** → copy (`hf_...`).
+3. Repo secrets mein `HF_TOKEN` naam se daalein.
 
-Yeh secrets na hon ya credit khatam ho jaye to reel depth effect ke saath banti hai.
-Roz ki GPU limit badalni ho to Variable `ANIMATE_MINUTES` (default 25).
-
+Free account ko roz lagbhag 5 minute GPU milta hai, isliye sirf sabse zaroori shots animate hote hain;
+baaki par depth effect lagta hai. Token na ho to poori reel depth effect se banti hai.
 ## 3. Instagram token
 
 1. https://developers.facebook.com → **My Apps** → **Create App** → Instagram wala use case (app type: Business).
