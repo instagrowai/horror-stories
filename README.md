@@ -26,6 +26,16 @@ https://aistudio.google.com/apikey → **Create API key** → copy.
 
 Free limit 10,000 neurons/din hai; 1-2 reel ke liye kaafi honi chahiye.
 
+## 2c. Modal (asli animation, har mahine $30 free credit)
+
+1. https://modal.com par account banayein. GPU ke liye **card lagana zaroori hai**.
+2. **Settings → Usage & Billing** mein **Spend limit $0** karein, taaki free credit ke baad card se paise na katein.
+3. **Settings → API Tokens → New Token**. Do cheezein milengi: ID (`ak-...`) aur Secret (`as-...`).
+4. Repo secrets mein `MODAL_TOKEN_ID` aur `MODAL_TOKEN_SECRET` daalein.
+
+Yeh secrets na hon ya credit khatam ho jaye to reel depth effect ke saath banti hai.
+Roz ki GPU limit badalni ho to Variable `ANIMATE_MINUTES` (default 25).
+
 ## 3. Instagram token
 
 1. https://developers.facebook.com → **My Apps** → **Create App** → Instagram wala use case (app type: Business).
