@@ -1,4 +1,4 @@
-"""Voice pack: har kirdaar ki alag awaaz. Pehle Gemini TTS, fail ho to edge-tts."""
+"""Voice pack: har kirdaar ki alag awaaz. Pehle ElevenLabs (key ho to), phir Gemini, phir edge-tts."""
 import asyncio
 import base64
 import os
@@ -19,6 +19,14 @@ PACK = {
     "woman": ("Sulafat", "frightened woman, trembling voice", "hi-IN-SwaraNeural", "+0%", "-2Hz"),
     "child": ("Leda", "small child, soft and innocent but eerie", "hi-IN-SwaraNeural", "-4%", "+35Hz"),
     "ghost": ("Gacrux", "cold, slow, menacing whisper of a spirit", "hi-IN-SwaraNeural", "-22%", "-30Hz"),
+}
+# kirdaar: (ElevenLabs voice id, stability, style). Kam stability = zyada emotion.
+ELEVEN = {
+    "narrator": ("nPczCjzI2devNBz1zQrb", 0.40, 0.35),  # Brian: gehri
+    "man": ("N2lVS1w4EtoT3dr4eOWO", 0.35, 0.45),       # Callum: husky
+    "woman": ("EXAVITQu4vr4xnSDxMaL", 0.35, 0.45),     # Sarah
+    "child": ("cgSgspJ2msm6clMCkdW9", 0.45, 0.30),     # Jessica
+    "ghost": ("pFZP5JQG7iQjIQuC4Bku", 0.30, 0.55),     # Lily
 }
 # ffmpeg effects
 FX = {
@@ -77,6 +85,34 @@ def _gemini(text, speaker, mood, path):
     raise RuntimeError("; ".join(errors[-2:]))
 
 
+def _eleven_voice(speaker):
+    """ELEVEN_VOICES="narrator=ID,woman=ID" se default awaaz badli ja sakti hai."""
+    for pair in os.getenv("ELEVEN_VOICES", "").split(","):
+        name, _, voice = pair.partition("=")
+        if name.strip() == speaker and voice.strip():
+            return voice.strip()
+    return ELEVEN[speaker][0]
+
+
+def _eleven(text, speaker, path):
+    _, stability, style = ELEVEN[speaker]
+    for attempt in range(3):
+        r = requests.post(f"https://api.elevenlabs.io/v1/text-to-speech/{_eleven_voice(speaker)}",
+                          params={"output_format": "mp3_44100_128"},
+                          headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]},
+                          json={"text": text, "model_id": "eleven_multilingual_v2",
+                                "voice_settings": {"stability": stability, "similarity_boost": 0.8,
+                                                   "style": style, "use_speaker_boost": True}},
+                          timeout=90)
+        if r.status_code == 200 and r.content:
+            path.write_bytes(r.content)
+            return
+        if r.status_code not in (429, 500, 502, 503) or attempt == 2:
+            raise RuntimeError(f"HTTP {r.status_code} {r.text[:300]}")
+        time.sleep(10 * (attempt + 1))
+    raise RuntimeError("ElevenLabs se khaali audio aayi")
+
+
 async def _edge(text, speaker, path):
     _, _, voice, rate, pitch = PACK[speaker]
     tts = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
@@ -102,26 +138,33 @@ def _finish(src, speaker, out):
                     "-af", chain, "-ac", "1", str(out)], check=True, timeout=300)
 
 
+def _speak(engine, scene, out_dir, i):
+    if engine == "ElevenLabs":
+        raw = out_dir / f"raw{i}.mp3"
+        _eleven(scene["text"], scene["speaker"], raw)
+    elif engine == "Gemini":
+        raw = out_dir / f"raw{i}.wav"
+        _gemini(scene["text"], scene["speaker"], scene["mood"], raw)
+    else:
+        raw = out_dir / f"raw{i}.mp3"
+        _edge_retry(scene["text"], scene["speaker"], raw)
+    return raw
+
+
 def speak_all(scenes, out_dir):
-    """Har scene ki WAV banata hai. Beech mein awaaz na badle, isliye fail hone par sab edge se."""
-    use_gemini = bool(os.getenv("GEMINI_API_KEY"))
-    while True:
+    """Har scene ki WAV. Beech mein awaaz na badle, isliye fail hone par poori reel agle engine se."""
+    engines = [name for name, key in (("ElevenLabs", "ELEVENLABS_API_KEY"), ("Gemini", "GEMINI_API_KEY"))
+               if os.getenv(key)] + ["edge"]
+    for engine in engines:
         paths = []
         try:
             for i, s in enumerate(scenes):
-                print(f"Awaaz {i + 1}/{len(scenes)}: {s['speaker']} ({'Gemini' if use_gemini else 'edge'})")
+                print(f"Awaaz {i + 1}/{len(scenes)}: {s['speaker']} ({engine})")
                 out = out_dir / f"v{i}.wav"
-                if use_gemini:
-                    raw = out_dir / f"raw{i}.wav"
-                    _gemini(s["text"], s["speaker"], s["mood"], raw)
-                else:
-                    raw = out_dir / f"raw{i}.mp3"
-                    _edge_retry(s["text"], s["speaker"], raw)
-                _finish(raw, s["speaker"], out)
+                _finish(_speak(engine, s, out_dir, i), s["speaker"], out)
                 paths.append(out)
             return paths
         except Exception as e:
-            if not use_gemini:
+            if engine == "edge":
                 raise
-            print(f"Gemini awaaz fail, edge-tts par ja rahe hain: {str(e)[:400]}")
-            use_gemini = False
+            print(f"{engine} awaaz fail, agla tareeka: {str(e)[:400]}")
