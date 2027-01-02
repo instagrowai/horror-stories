@@ -45,6 +45,8 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           ANIMATE_MINUTES: ${{ vars.ANIMATE_MINUTES }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVEN_VOICES: ${{ vars.ELEVEN_VOICES }}
         run: python -m bot.main make ${{ inputs.sample && '--sample' || '' }}
 
       - name: Reel download ke liye save karo
