@@ -34,6 +34,17 @@ Free limit 10,000 neurons/din hai; 1-2 reel ke liye kaafi honi chahiye.
 
 Free account ko roz lagbhag 5 minute GPU milta hai, isliye sirf sabse zaroori shots animate hote hain;
 baaki par depth effect lagta hai. Token na ho to poori reel depth effect se banti hai.
+
+## 2d. ElevenLabs (behtar awaaz, optional)
+
+1. https://elevenlabs.io par account banayein → **Developers → API Keys** → key banayein. Sirf **Text to Speech** ki permission kaafi hai.
+2. Repo secrets mein `ELEVENLABS_API_KEY` naam se daalein.
+
+**License:** free plan ki awaaz commercial kaam mein use nahi ho sakti, aur post ke title mein "elevenlabs.io" likhna zaroori hai.
+Kamai wale page ke liye paid plan chahiye. Key na ho ya credits khatam hon to bot Gemini ki awaaz use karta hai.
+
+Apni pasand ki awaaz: repo variable `ELEVEN_VOICES`, jaise `narrator=VOICE_ID,woman=VOICE_ID`.
+Voice Library ki awaazein API se sirf paid plan par chalti hain.
 ## 3. Instagram token
 
 1. https://developers.facebook.com → **My Apps** → **Create App** → Instagram wala use case (app type: Business).
